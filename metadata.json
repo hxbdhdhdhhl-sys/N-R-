@@ -1,0 +1,6 @@
+{
+  "name": "NŪR",
+  "description": "NŪR 2.0: Global Islamic platform with Uthmani Quran, audio recitations, Hifz revision tracker, real-time world clock, prayer times, Qibla compass, Google Cloud sync, API telemetry, AI Quran scholar, and APK Studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

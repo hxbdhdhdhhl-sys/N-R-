@@ -1,0 +1,262 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestampBound(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        data.role == 'user' &&
+        data.language in ['ar', 'en'] &&
+        data.themeMode in ['dark', 'light', 'system'] &&
+        data.preferredReciterId is string && data.preferredReciterId.size() >= 2 && data.preferredReciterId.size() <= 80 &&
+        data.calculationMethod is string && data.calculationMethod.size() >= 2 && data.calculationMethod.size() <= 40 &&
+        data.khatmahPage is int && data.khatmahPage >= 1 && data.khatmahPage <= 604 &&
+        data.dailyKhatmahGoalPages is int && data.dailyKhatmahGoalPages >= 1 && data.dailyKhatmahGoalPages <= 40 &&
+        data.totalTasbihCount is int && data.totalTasbihCount >= 0 && data.totalTasbihCount <= 100000000 &&
+        data.quranPagesRead is int && data.quranPagesRead >= 0 && data.quranPagesRead <= 1000000;
+    }
+
+    function isValidBookmark(data, userId) {
+      return data.userId == userId &&
+        data.surahNumber is int && data.surahNumber >= 1 && data.surahNumber <= 114 &&
+        data.ayahNumber is int && data.ayahNumber >= 1 && data.ayahNumber <= 286 &&
+        data.surahName is string && data.surahName.size() >= 1 && data.surahName.size() <= 80 &&
+        data.ayahText is string && data.ayahText.size() >= 1 && data.ayahText.size() <= 1500 &&
+        data.note is string && data.note.size() <= 500;
+    }
+
+    function isValidWorshipLog(data, userId, dateKey) {
+      return data.userId == userId &&
+        data.dateKey is string && data.dateKey == dateKey && data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.fajr is bool &&
+        data.dhuhr is bool &&
+        data.asr is bool &&
+        data.maghrib is bool &&
+        data.isha is bool &&
+        data.morningAdhkar is bool &&
+        data.eveningAdhkar is bool &&
+        data.fasting is bool &&
+        data.quranPagesRead is int && data.quranPagesRead >= 0 && data.quranPagesRead <= 1000 &&
+        data.tasbihCount is int && data.tasbihCount >= 0 && data.tasbihCount <= 1000000;
+    }
+
+    function isValidFavoriteCity(data, userId, cityId) {
+      return data.userId == userId &&
+        data.cityId is string && data.cityId == cityId && data.cityId.size() >= 1 && data.cityId.size() <= 100 &&
+        data.cityName is string && data.cityName.size() >= 1 && data.cityName.size() <= 120 &&
+        data.country is string && data.country.size() >= 1 && data.country.size() <= 120 &&
+        data.zoneId is string && data.zoneId.size() >= 2 && data.zoneId.size() <= 100 &&
+        data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+        data.longitude is number && data.longitude >= -180 && data.longitude <= 180;
+    }
+
+    function isValidHifzProgress(data, userId) {
+      return data.userId == userId &&
+        data.surahNumber is int && data.surahNumber >= 1 && data.surahNumber <= 114 &&
+        data.memorizedAyahs is int && data.memorizedAyahs >= 0 && data.memorizedAyahs <= 286 &&
+        data.totalAyahs is int && data.totalAyahs >= 1 && data.totalAyahs <= 286 &&
+        data.revisionCount is int && data.revisionCount >= 0 && data.revisionCount <= 100000 &&
+        data.masteryPercent is int && data.masteryPercent >= 0 && data.masteryPercent <= 100 &&
+        data.notes is string && data.notes.size() <= 500;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll([
+          'userId', 'displayName', 'role', 'language', 'themeMode',
+          'preferredReciterId', 'calculationMethod', 'khatmahPage',
+          'dailyKhatmahGoalPages', 'totalTasbihCount', 'quranPagesRead',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'displayName', 'email', 'role', 'language', 'themeMode',
+          'preferredReciterId', 'calculationMethod', 'khatmahPage',
+          'dailyKhatmahGoalPages', 'totalTasbihCount', 'quranPagesRead',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidTimestampBound(incoming().createdAt) &&
+        isValidTimestampBound(incoming().updatedAt) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().role == existing().role &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestampBound(incoming().updatedAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'language', 'themeMode',
+          'preferredReciterId', 'calculationMethod', 'khatmahPage',
+          'dailyKhatmahGoalPages', 'totalTasbihCount', 'quranPagesRead', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /bookmarks/{bookmarkId} {
+        allow get: if isOwner(userId) && isValidId(bookmarkId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(bookmarkId) &&
+          incoming().keys().hasAll([
+            'userId', 'surahNumber', 'ayahNumber', 'surahName', 'ayahText',
+            'note', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'surahNumber', 'ayahNumber', 'surahName', 'ayahText',
+            'note', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidTimestampBound(incoming().createdAt) &&
+          isValidTimestampBound(incoming().updatedAt) &&
+          isValidBookmark(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(bookmarkId) &&
+          isValidBookmark(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestampBound(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'surahNumber', 'ayahNumber', 'surahName', 'ayahText', 'note', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(bookmarkId);
+      }
+
+      match /worship_logs/{dateKey} {
+        allow get: if isOwner(userId) && isValidId(dateKey);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(dateKey) &&
+          incoming().keys().hasAll([
+            'userId', 'dateKey', 'fajr', 'dhuhr', 'asr', 'maghrib', 'isha',
+            'morningAdhkar', 'eveningAdhkar', 'fasting', 'quranPagesRead',
+            'tasbihCount', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'dateKey', 'fajr', 'dhuhr', 'asr', 'maghrib', 'isha',
+            'morningAdhkar', 'eveningAdhkar', 'fasting', 'quranPagesRead',
+            'tasbihCount', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidTimestampBound(incoming().createdAt) &&
+          isValidTimestampBound(incoming().updatedAt) &&
+          isValidWorshipLog(incoming(), userId, dateKey);
+
+        allow update: if isOwner(userId) &&
+          isValidId(dateKey) &&
+          isValidWorshipLog(incoming(), userId, dateKey) &&
+          incoming().userId == existing().userId &&
+          incoming().dateKey == existing().dateKey &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestampBound(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fajr', 'dhuhr', 'asr', 'maghrib', 'isha',
+            'morningAdhkar', 'eveningAdhkar', 'fasting',
+            'quranPagesRead', 'tasbihCount', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(dateKey);
+      }
+
+      match /favorite_cities/{cityId} {
+        allow get: if isOwner(userId) && isValidId(cityId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(cityId) &&
+          incoming().keys().hasAll([
+            'userId', 'cityId', 'cityName', 'country', 'zoneId',
+            'latitude', 'longitude', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'cityId', 'cityName', 'country', 'zoneId',
+            'latitude', 'longitude', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidTimestampBound(incoming().createdAt) &&
+          isValidTimestampBound(incoming().updatedAt) &&
+          isValidFavoriteCity(incoming(), userId, cityId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(cityId) &&
+          isValidFavoriteCity(incoming(), userId, cityId) &&
+          incoming().userId == existing().userId &&
+          incoming().cityId == existing().cityId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestampBound(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'cityName', 'country', 'zoneId', 'latitude', 'longitude', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(cityId);
+      }
+
+      match /hifz/{surahKey} {
+        allow get: if isOwner(userId) && isValidId(surahKey);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(surahKey) &&
+          incoming().keys().hasAll([
+            'userId', 'surahNumber', 'memorizedAyahs', 'totalAyahs',
+            'revisionCount', 'masteryPercent', 'notes', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'surahNumber', 'memorizedAyahs', 'totalAyahs',
+            'revisionCount', 'masteryPercent', 'notes', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidTimestampBound(incoming().createdAt) &&
+          isValidTimestampBound(incoming().updatedAt) &&
+          isValidHifzProgress(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(surahKey) &&
+          isValidHifzProgress(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().surahNumber == existing().surahNumber &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestampBound(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'memorizedAyahs', 'totalAyahs', 'revisionCount', 'masteryPercent', 'notes', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(surahKey);
+      }
+    }
+  }
+}

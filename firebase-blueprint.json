@@ -1,0 +1,120 @@
+{
+  "entities": {
+    "CloudUserProfile": {
+      "title": "CloudUserProfile",
+      "description": "Authenticated user cloud profile and synced app preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Display name (1..80 chars)." },
+        "email": { "type": "string", "description": "Verified account email." },
+        "role": { "type": "string", "enum": ["user"], "description": "Immutable client role." },
+        "language": { "type": "string", "enum": ["ar", "en"], "description": "Preferred UI language." },
+        "themeMode": { "type": "string", "enum": ["dark", "light", "system"], "description": "Theme preference." },
+        "preferredReciterId": { "type": "string", "description": "Preferred Quran reciter ID." },
+        "calculationMethod": { "type": "string", "description": "Prayer calculation method ID." },
+        "khatmahPage": { "type": "integer", "description": "Current Mushaf Khatmah page (1..604)." },
+        "dailyKhatmahGoalPages": { "type": "integer", "description": "Daily reading goal pages (1..40)." },
+        "totalTasbihCount": { "type": "integer", "description": "Cumulative Tasbih count." },
+        "quranPagesRead": { "type": "integer", "description": "Total Quran pages read." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "displayName", "role", "language", "themeMode", "preferredReciterId", "calculationMethod", "khatmahPage", "dailyKhatmahGoalPages", "totalTasbihCount", "quranPagesRead", "createdAt", "updatedAt"]
+    },
+    "CloudBookmark": {
+      "title": "CloudBookmark",
+      "description": "Synced Quran verse bookmark owned by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "surahNumber": { "type": "integer" },
+        "ayahNumber": { "type": "integer" },
+        "surahName": { "type": "string" },
+        "ayahText": { "type": "string" },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "surahNumber", "ayahNumber", "surahName", "ayahText", "note", "createdAt", "updatedAt"]
+    },
+    "CloudWorshipLog": {
+      "title": "CloudWorshipLog",
+      "description": "Synced daily worship tracking log.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "fajr": { "type": "boolean" },
+        "dhuhr": { "type": "boolean" },
+        "asr": { "type": "boolean" },
+        "maghrib": { "type": "boolean" },
+        "isha": { "type": "boolean" },
+        "morningAdhkar": { "type": "boolean" },
+        "eveningAdhkar": { "type": "boolean" },
+        "fasting": { "type": "boolean" },
+        "quranPagesRead": { "type": "integer" },
+        "tasbihCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "fajr", "dhuhr", "asr", "maghrib", "isha", "morningAdhkar", "eveningAdhkar", "fasting", "quranPagesRead", "tasbihCount", "createdAt", "updatedAt"]
+    },
+    "CloudFavoriteCity": {
+      "title": "CloudFavoriteCity",
+      "description": "Synced favorite world clock city.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "cityId": { "type": "string" },
+        "cityName": { "type": "string" },
+        "country": { "type": "string" },
+        "zoneId": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "cityId", "cityName", "country", "zoneId", "latitude", "longitude", "createdAt", "updatedAt"]
+    },
+    "CloudHifzProgress": {
+      "title": "CloudHifzProgress",
+      "description": "Synced Hifz memorization and revision record per Surah.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "surahNumber": { "type": "integer" },
+        "memorizedAyahs": { "type": "integer" },
+        "totalAyahs": { "type": "integer" },
+        "revisionCount": { "type": "integer" },
+        "masteryPercent": { "type": "integer" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "surahNumber", "memorizedAyahs", "totalAyahs", "revisionCount", "masteryPercent", "notes", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/CloudUserProfile" },
+      "description": "Private user cloud profile and settings."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/CloudBookmark" },
+      "description": "User-owned Quran bookmarks."
+    },
+    "/users/{userId}/worship_logs/{dateKey}": {
+      "schema": { "$ref": "#/entities/CloudWorshipLog" },
+      "description": "User-owned daily worship logs."
+    },
+    "/users/{userId}/favorite_cities/{cityId}": {
+      "schema": { "$ref": "#/entities/CloudFavoriteCity" },
+      "description": "User-owned world clock favorite cities."
+    },
+    "/users/{userId}/hifz/{surahKey}": {
+      "schema": { "$ref": "#/entities/CloudHifzProgress" },
+      "description": "User-owned Quran memorization and revision progress."
+    }
+  }
+}
